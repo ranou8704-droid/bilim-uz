@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ona tili va Adabiyot — jonli viktorina</title>
+<style>
+:root{--bg:#46178f;--card:#fff;--text:#222;--muted:#666}
+@media (prefers-color-scheme:dark){:root{--bg:#2a0d57;--card:#1f1b2e;--text:#f1eefb;--muted:#a9a3c2}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+.wrap{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:1.8rem;text-align:center;margin:18px 0 4px}
+.sub{text-align:center;opacity:.85;margin-bottom:14px;word-break:break-all}
+.card{background:var(--card);color:var(--text);border-radius:14px;padding:14px;margin-bottom:12px}
+input,select{width:100%;padding:11px;border-radius:10px;border:2px solid #bbb;font-size:1.05rem;margin:5px 0;background:transparent;color:var(--text)}
+select option{color:#222}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;color:#fff}
+.main{width:100%;padding:14px;background:#26890c;font-weight:700;font-size:1.1rem;box-shadow:0 4px 0 #1a5e08;margin-top:8px}
+.blue{background:#1368ce;box-shadow:0 4px 0 #0c4a94}.main:disabled{opacity:.5}
+.ghost{background:transparent;color:inherit;text-decoration:underline;padding:8px;opacity:.8;width:100%}
+.code{font-size:3.2rem;font-weight:900;letter-spacing:.2em;text-align:center;background:#fff;color:#46178f;border-radius:12px;padding:8px}
+.pls{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px;margin:8px 0}
+.pl{background:rgba(128,128,128,.15);border-radius:12px;padding:8px;text-align:center;font-weight:700;word-break:break-word;position:relative}
+.pl span{display:block;font-size:2rem}.pl small{display:block;font-weight:400;font-size:.75rem}
+.pl.left{opacity:.45}.pl.off{opacity:.7}
+.pl .x{position:absolute;top:2px;right:2px;background:#e21b3c;width:22px;height:22px;padding:0;font-size:.8rem}
+.ev{font-size:.9rem;padding:3px 0;color:var(--muted)}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-weight:700}
+.timer{background:#fff;color:#46178f;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:1.4rem}
+.q{background:#fff;color:#222;border-radius:12px;padding:18px;text-align:center;font-size:1.2rem;font-weight:700;margin-bottom:12px;min-height:80px;display:grid;place-items:center}
+@media (prefers-color-scheme:dark){.q{background:var(--card);color:var(--text)}}
+.bar{height:8px;background:rgba(255,255,255,.25);border-radius:4px;margin-bottom:12px;overflow:hidden}.bar i{display:block;height:100%;background:#fff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ans{font-weight:700;font-size:1rem;padding:16px 10px;min-height:90px;display:flex;align-items:center;gap:8px;text-align:left;box-shadow:0 4px 0 rgba(0,0,0,.3);color:#fff;border-radius:10px}
+.c0{background:#e21b3c}.c1{background:#1368ce}.c2{background:#b07d00}.c3{background:#26890c}
+.ans.dim{opacity:.3}.ans.right{outline:4px solid #fff}.ans.gone{visibility:hidden}
+.big{text-align:center;font-size:1.5rem;font-weight:800;margin:20px 0}
+.big small{display:block;font-size:1rem;font-weight:400;margin-top:6px}
+.av{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:6px 0}
+.av button{background:rgba(128,128,128,.2);font-size:1.6rem;padding:6px;border:3px solid transparent}
+.av button.sel{border-color:#26890c;background:rgba(38,137,12,.25)}
+.row{display:flex;justify-content:space-between;padding:8px 2px;border-bottom:1px solid rgba(128,128,128,.25)}
+.err{color:#d33;text-align:center;min-height:1.2em}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.lbl{font-size:.8rem;color:var(--muted)}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script>
+/* [matn, [variantlar], to'g'ri indeks, mavzu: a=adabiyot, o=ona tili] */
+const Q=[
+["«Mehrobdan chayon» romanining muallifi kim?",["Cho'lpon","Abdulla Qodiriy","Oybek","Hamza"],1,"a"],
+["Quyidagilardan qaysi biri Navoiy «Xamsa»siga kirmaydi?",["Layli va Majnun","Sab'ai sayyor","Mahbub ul-qulub","Saddi Iskandariy"],2,"a"],
+["«Devonu lug'otit turk» asarini kim yozgan?",["Mahmud Koshg'ariy","Yusuf Xos Hojib","Ahmad Yugnakiy","Rabg'uziy"],0,"a"],
+["«Hibbat ul-haqoyiq» asarining muallifi kim?",["Ahmad Yassaviy","Sakkokiy","Ahmad Yugnakiy","Lutfiy"],2,"a"],
+["Navoiy «Muhokamat ul-lug'atayn»da qaysi tillarni taqqoslagan?",["Arab va fors","Turkiy va fors","Turkiy va arab","Fors va hind"],1,"a"],
+["«Boburnoma» asosan qaysi tilda yozilgan?",["Forsiy","Arabiy","Eski o'zbek (turkiy)","Hind"],2,"a"],
+["«Qutadg'u bilig» qaysi asrda yozilgan?",["IX asr","XI asr","XIV asr","XV asr"],1,"a"],
+["«Gul va Navro'z» dostonining muallifi kim?",["Lutfiy","Atoiy","Sakkokiy","Gadoiy"],0,"a"],
+["«Sarob» romanining muallifi kim?",["Oybek","Said Ahmad","Abdulla Qahhor","Pirimqul Qodirov"],2,"a"],
+["«Shum bola» qissasi kimning qalamiga mansub?",["G'afur G'ulom","Abdulla Qahhor","Shukur Xolmirzayev","Hamza"],0,"a"],
+["O'zbekiston madhiyasi matnining muallifi kim?",["Erkin Vohidov","Abdulla Oripov","Muhammad Yusuf","Usmon Nosir"],1,"a"],
+["Hamza Hakimzoda Niyoziyning adabiy taxallusi qaysi?",["Muqimiy","Furqat","Nihoniy","Zavqiy"],2,"a"],
+["«Cho'lpon» so'zining ma'nosi nima?",["Tong yulduzi","Qush","Cho'l shamoli","Daryo"],0,"a"],
+["«Alpomish» dostoni qaysi elat nomi bilan bog'liq?",["Qipchoq","Qo'ng'irot","Mang'it","Nayman"],1,"a"],
+["Navoiy forsiy she'rlarida qaysi taxallusdan foydalangan?",["Bobur","Foniy","Nizomiy","Hofiz"],1,"a"],
+["«O'tkan kunlar» romanining bosh qahramoni kim?",["Anvar","Otabek","Jalil","Homid"],1,"a"],
+["Navoiy «Layli va Majnun»ni qaysi asrda yozgan?",["XIII asr","XIV asr","XV asr","XVI asr"],2,"a"],
+["«Zafarnoma» asarining muallifi kim?",["Alisher Navoiy","Bobur","Sharafuddin Ali Yazdiy","Mirxond"],2,"a"],
+["Bobur qaysi shaharda tug'ilgan?",["Samarqand","Andijon","Hirot","Buxoro"],1,"a"],
+["«Yulduzli tunlar» romanining muallifi kim?",["Pirimqul Qodirov","O'tkir Hoshimov","Oybek","Said Ahmad"],0,"a"],
+["«Qutlug' qon» romanining muallifi kim?",["Abdulla Qodiriy","Oybek","G'afur G'ulom","Cho'lpon"],1,"a"],
+["Ruboiy necha misradan iborat?",["2","4","6","8"],1,"a"],
+["She'rda misralar oxiridagi tovushlar uyg'unligi nima deyiladi?",["Radif","Vazn","Qofiya","Band"],2,"a"],
+["O'zbek tilida nechta unli tovush bor?",["5","6","8","10"],1,"o"],
+["O'zbek tilida nechta kelishik bor?",["4","5","6","7"],2,"o"],
+["«Yuz» (son) va «yuz» (betning bir qismi) qanday so'zlar?",["Sinonim","Antonim","Omonim","Paronim"],2,"o"],
+["Qaysi juftlik antonim (zid ma'noli)?",["katta – ulkan","baland – past","chiroyli – go'zal","yuz – bet"],1,"o"],
+["«Chiroyli» so'zining sinonimi qaysi?",["Xunuk","Go'zal","Past","Qattiq"],1,"o"],
+["Lotin yozuvidagi o'zbek alifbosida nechta harf bor?",["26","29","32","35"],1,"o"],
+["«O'qituvchi» so'zida nechta bo'g'in bor?",["2","3","4","5"],2,"o"],
+["Ega qaysi so'roqlarga javob beradi?",["Kim? Nima?","Nima qildi?","Qanday?","Qachon?"],0,"o"],
+["Kesim qaysi so'roqqa javob beradi?",["Kim?","Nima qildi?","Qayerda?","Qanday?"],1,"o"],
+["Qaysi qo'shimcha ot yasaydi?",["-lar","-ni","-chi","-ga"],2,"o"],
+["«Qalam» so'zi qaysi tildan kirgan?",["Arab","Rus","Xitoy","Yunon"],0,"o"],
+["«Kim?», «nima?» so'roqlariga javob beradigan so'z turkumi?",["Fe'l","Sifat","Ot","Son"],2,"o"]
+];
+const A=["🦁","🐯","🦊","🐼","🐸","🦄","🐙","🦉","🐬","🐺","🐨","🐵"];
+const SH=["▲","◆","●","■"];
+const NS="vkuz-ona-tili-v2";
+const BR=["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt","wss://test.mosquitto.org:8081"];
+const $=document.getElementById("app");
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const rid=()=>Math.random().toString(36).slice(2,10);
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}};
+let cl=null,tick=null,hk=null,hbt=null;
+
+function mq(url,opts){
+  return new Promise((res,rej)=>{
+    const c=mqtt.connect(url,Object.assign({reconnectPeriod:2000,connectTimeout:6000,keepalive:20},opts));
+    const t=setTimeout(()=>{try{c.end(true)}catch(e){}rej()},8000);
+    c.once("connect",()=>{clearTimeout(t);res(c)});
+    c.once("error",()=>{clearTimeout(t);try{c.end(true)}catch(e){}rej()});
+  });
+}
+const pub=(t,o,retain)=>{try{cl.publish(t,JSON.stringify(o),{qos:0,retain:!!retain})}catch(e){}};
+const status=t=>{$.innerHTML=`<div class="big">${t}</div>`};
+function stop(){clearInterval(tick);clearInterval(hk);clearInterval(hbt);if(cl){try{cl.end(true)}catch(e){}cl=null}}
+
+function home(){
+  stop();
+  $.innerHTML=`<h1>📚 Ona tili va Adabiyot</h1><div class="sub">Jonli viktorina · ${Q.length} ta savol</div>
+  <div class="card"><button class="main" id="h">🎤 Men boshlovchiman</button><button class="main blue" id="p">🎮 Men o'yinchiman</button></div>`;
+  if(!window.mqtt){$.innerHTML+='<div class="card err">Aloqa kutubxonasi yuklanmadi. Internetni tekshirib, sahifani yangilang.</div>';return}
+  document.getElementById("h").onclick=startHost;
+  document.getElementById("p").onclick=()=>playerHome();
+}
+
+/* ================= BOSHLOVCHI ================= */
+let G=null,code="",players={},hostStart=0,log=[],cfg={n:15,T:12,cat:"all"},T=12;
+const plist=()=>Object.values(players);
+const ranked=()=>plist().sort((a,b)=>b.score-a.score);
+const note=t=>{log.unshift(t);if(log.length>30)log.pop()};
+const T_up=()=>`${NS}/${code}/up`,T_inf=()=>`${NS}/${code}/info`,T_d=pid=>`${NS}/${code}/d/${pid}`;
+async function startHost(){
+  stop();code=String(1000+Math.floor(Math.random()*9000));
+  let ok=false;
+  for(let i=0;i<BR.length&&!ok;i++){
+    status(`Serverga ulanmoqda… (${i+1}/${BR.length})`);
+    try{
+      cl=await mq(BR[i],{clientId:"h-"+rid(),will:{topic:T_inf(),payload:JSON.stringify({alive:false}),retain:true,qos:0}});ok=true;
+    }catch(e){}
+  }
+  if(!ok){$.innerHTML='<div class="big">Serverga ulanib bo\'lmadi<small>Internetni tekshiring yoki boshqa tarmoqda urinib ko\'ring.</small></div><button class="main" onclick="home()">Orqaga</button>';return}
+  players={};log=[];G={state:"lobby",qi:-1,order:[]};
+  const online=()=>pub(T_inf(),{alive:true},true);
+  cl.on("connect",online);online();
+  cl.subscribe(T_up());
+  cl.on("message",(t,m)=>{if(t===T_up()){try{onMsg(JSON.parse(m.toString()))}catch(e){}}});
+  hk=setInterval(housekeep,3000);
+  hostR();
+}
+function onMsg(m){
+  if(!m||typeof m.pid!=="string"||m.pid.length>40)return;
+  let p=players[m.pid];
+  if(m.t==="join"){
+    const name=String(m.name||"").trim().slice(0,14)||"O'yinchi",animal=A.includes(m.animal)?m.animal:A[0];
+    if(!p){p=players[m.pid]={pid:m.pid,score:0,streak:0,aq:-1,ans:-1,gain:0,fifty:false,hq:-1,hx:[]};note("✅ "+animal+" "+name+" kirdi")}
+    else if(!p.online||p.left)note("🔄 "+animal+" "+name+" qaytdi");
+    Object.assign(p,{sid:m.sid,name,animal,left:false,online:true,hb:Date.now()});
+    send(p);hostR();return;
+  }
+  if(!p)return;
+  if(m.t==="gone"){if(m.sid===p.sid&&p.online){p.online=false;note("⚠️ "+p.animal+" "+p.name+" — aloqa uzildi");hostR()}return}
+  p.hb=Date.now();
+  if(m.t==="hb"){if(!p.online&&!p.left){p.online=true;note("🔄 "+p.animal+" "+p.name+" qaytdi");hostR()}send(p)}
+  else if(m.t==="leave"){p.left=true;p.online=false;note("🚪 "+p.animal+" "+p.name+" chiqib ketdi");hostR()}
+  else if(G.state==="q"&&m.qi===G.qi&&p.aq!==G.qi){
+    const c0=Q[G.order[G.qi]][2];
+    if(m.t==="fifty"&&!p.fifty){
+      p.fifty=true;p.hq=G.qi;p.hx=shuffle([0,1,2,3].filter(k=>k!==c0)).slice(0,2);send(p);
+    }else if(m.t==="ans"&&Number.isInteger(m.k)&&m.k>=0&&m.k<4){
+      const el=(Date.now()-hostStart)/1000;if(el>T+2)return;
+      if(m.k===c0){p.streak++;p.gain=Math.round(1000*(1-Math.min(el,T)/T/2))+Math.min(400,100*(p.streak-1))}
+      else{p.streak=0;p.gain=-Math.min(100,p.score)}
+      p.score+=p.gain;p.aq=G.qi;p.ans=m.k;send(p);hostR();
+    }
+  }
+}
+function housekeep(){
+  const now=Date.now();let ch=false;
+  plist().forEach(p=>{if(p.online&&now-p.hb>14000){p.online=false;note("⚠️ "+p.animal+" "+p.name+" — aloqa uzildi");ch=true}});
+  if(ch)hostR();
+}
+function payload(p){
+  const o={t:"s",state:G.state,qi:G.qi,n:G.order.length,T,f:!p.fifty,you:{score:p.score,streak:p.streak,gain:p.gain,aq:p.aq,ans:p.ans}};
+  if(G.state==="q"||G.state==="reveal"){
+    const [q,opts,c]=Q[G.order[G.qi]];
+    o.q={t:q,o:opts};o.left=Math.max(0,T*1000-(Date.now()-hostStart));
+    if(p.hq===G.qi)o.x=p.hx;
+    if(G.state==="reveal")o.c=c;
+  }
+  if(G.state==="reveal"||G.state==="end"){
+    const r=ranked();o.top=r.slice(0,5).map(x=>({a:x.animal,n:x.name,s:x.score}));o.pos=r.indexOf(p)+1;
+  }
+  return o;
+}
+const send=p=>pub(T_d(p.pid),payload(p));
+const bcast=()=>plist().forEach(send);
+function kick(pid){const p=players[pid];if(!p)return;pub(T_d(pid),{t:"kick"});note("🚫 "+p.animal+" "+p.name+" o'yindan chiqarildi");delete players[pid];hostR()}
+function hostR(){
+  if(!G)return;
+  clearInterval(tick);
+  const on=plist().filter(p=>p.online);
+  const pls=`<div class="pls">${plist().map(p=>`<div class="pl ${p.left?"left":p.online?"on":"off"}">${G.state==="lobby"?`<button class="x" data-k="${esc(p.pid)}">✕</button>`:""}<span>${esc(p.animal)}</span>${esc(p.name)}<small>${p.online?"🟢 onlayn":p.left?"🔴 chiqib ketdi":"🟠 aloqa yo'q"}</small></div>`).join("")||'<div style="color:var(--muted)">Hali hech kim kirmadi</div>'}</div>`;
+  const logH=`<div class="card"><b>📢 Voqealar</b>${log.slice(0,6).map(t=>`<div class="ev">${esc(t)}</div>`).join("")||'<div class="ev">—</div>'}</div>`;
+  const rank=n=>ranked().slice(0,n).map((p,i)=>`<div class="row"><span>${["🥇","🥈","🥉"][i]||i+1+"."} ${esc(p.animal)} ${esc(p.name)}${p.online?"":" 🔴"}</span><b>${p.score}</b></div>`).join("");
+  if(G.state==="lobby"){
+    $.innerHTML=`<h1>O'yin kodi</h1><div class="code">${esc(code)}</div><div class="sub">O'yinchilar shu sahifani ochib kodni yozadi:<br>${esc(location.href.split("#")[0])}</div>
+    <div class="card"><b>⚙️ Sozlamalar</b><div class="three">
+    <div><div class="lbl">Savollar</div><select id="sn">${[10,15,20,30].map(v=>`<option ${v===cfg.n?"selected":""}>${v}</option>`).join("")}</select></div>
+    <div><div class="lbl">Vaqt (soniya)</div><select id="st">${[8,12,20,30].map(v=>`<option ${v===cfg.T?"selected":""}>${v}</option>`).join("")}</select></div>
+    <div><div class="lbl">Mavzu</div><select id="sc"><option value="all" ${cfg.cat==="all"?"selected":""}>Aralash</option><option value="a" ${cfg.cat==="a"?"selected":""}>Adabiyot</option><option value="o" ${cfg.cat==="o"?"selected":""}>Ona tili</option></select></div></div></div>
+    <div class="card"><b>O'yinchilar (${on.length} onlayn)</b>${pls}<button class="main" id="go" ${on.length?"":"disabled"}>Boshlash</button></div>${logH}`;
+    document.getElementById("sn").onchange=e=>cfg.n=+e.target.value;
+    document.getElementById("st").onchange=e=>cfg.T=+e.target.value;
+    document.getElementById("sc").onchange=e=>cfg.cat=e.target.value;
+    $.querySelectorAll(".x").forEach(b=>b.onclick=()=>kick(b.dataset.k));
+    document.getElementById("go").onclick=begin;
+  }else if(G.state==="q"||G.state==="reveal"){
+    const [t,opts,c]=Q[G.order[G.qi]],rv=G.state==="reveal";
+    $.innerHTML=`<div class="top"><span>${G.qi+1}/${G.order.length}</span><span>Javob: ${on.filter(p=>p.aq===G.qi).length}/${on.length}</span><div class="timer" id="tm">${rv?"✔":T}</div></div>
+    ${rv?"":'<div class="bar"><i id="br" style="width:100%"></i></div>'}
+    <div class="q">${esc(t)}</div>
+    <div class="grid">${opts.map((o,k)=>`<div class="ans c${k} ${rv?(k===c?"right":"dim"):""}"><span>${SH[k]}</span>${esc(o)}</div>`).join("")}</div>
+    ${rv?`<div class="card" style="margin-top:12px"><b>Reyting</b>${rank(5)}<button class="main" id="nx">${G.qi+1>=G.order.length?"Yakunlash":"Keyingi savol"}</button></div>`:'<button class="main blue" id="sk">Javoblarni hozir ko\'rsatish</button>'}${logH}`;
+    if(rv)document.getElementById("nx").onclick=nextQ;
+    else{
+      document.getElementById("sk").onclick=reveal;
+      tick=setInterval(()=>{
+        const left=T-(Date.now()-hostStart)/1000;
+        const el=document.getElementById("tm"),br=document.getElementById("br");
+        if(el)el.textContent=Math.max(0,Math.ceil(left));if(br)br.style.width=Math.max(0,left/T*100)+"%";
+        const o=plist().filter(p=>p.online);
+        if(left<=0||(o.length&&o.every(p=>p.aq===G.qi)))reveal();
+      },250);
+    }
+  }else{
+    $.innerHTML=`<h1>🏆 Yakuniy natija</h1><div class="card">${rank(30)}<button class="main" id="again">Yangi o'yin</button></div>${logH}`;
+    document.getElementById("again").onclick=home;
+  }
+}
+function reveal(){clearInterval(tick);if(G.state!=="q")return;G.state="reveal";bcast();hostR()}
+function begin(){
+  T=cfg.T;
+  let pool=Q.map((q,i)=>i).filter(i=>cfg.cat==="all"||Q[i][3]===cfg.cat);
+  G.order=shuffle(pool).slice(0,cfg.n);G.qi=-1;
+  plist().forEach(p=>Object.assign(p,{score:0,streak:0,aq:-1,gain:0,fifty:false,hq:-1}));
+  nextQ();
+}
+function nextQ(){
+  G.qi++;
+  if(G.qi>=G.order.length){G.state="end";G.qi=G.order.length-1;pub(T_inf(),{alive:false},true)}
+  else{G.state="q";hostStart=Date.now()}
+  bcast();hostR();
+}
+
+/* ================= O'YINCHI ================= */
+let S=null,endAt=0,pid="",sid="",pcode="",pname=ls("vk_name")||"",avatar=ls("vk_av")||A[0],joinMsg=null,left=false;
+function playerHome(msg){
+  stop();S=null;left=false;
+  pid=ls("vk_pid")||rid()+rid();ls("vk_pid",pid);
+  $.innerHTML=`<h1>📚 Viktorina</h1><div class="sub">Boshlovchidan kodni so'rang</div>
+  <div class="card"><input id="cd" inputmode="numeric" maxlength="4" placeholder="O'yin kodi (4 raqam)" value="${esc(pcode)}">
+  <input id="nm" maxlength="14" placeholder="Ismingiz" value="${esc(pname)}">
+  <div style="margin-top:6px">Hayvoningizni tanlang:</div>
+  <div class="av">${A.map(a=>`<button data-a="${a}" class="${a===avatar?"sel":""}">${a}</button>`).join("")}</div>
+  <div class="err" id="er">${esc(msg||"")}</div><button class="main" id="jn">Kirish</button><button class="ghost" id="bk">← Orqaga</button></div>`;
+  $.querySelectorAll(".av button").forEach(b=>b.onclick=()=>{avatar=b.dataset.a;$.querySelectorAll(".av button").forEach(x=>x.classList.toggle("sel",x===b))});
+  document.getElementById("jn").onclick=join;document.getElementById("bk").onclick=home;
+}
+async function join(){
+  const c=document.getElementById("cd").value.trim(),n=document.getElementById("nm").value.trim(),er=document.getElementById("er"),jn=document.getElementById("jn");
+  if(!/^\d{4}$/.test(c)){er.textContent="Kod 4 ta raqam bo'lishi kerak";return}
+  if(!n){er.textContent="Ismingizni yozing";return}
+  pcode=c;pname=n;ls("vk_name",n);ls("vk_av",avatar);sid=rid();code=c;jn.disabled=true;
+  let found=false;
+  for(let i=0;i<BR.length&&!found;i++){
+    er.style.color="";er.textContent=`Ulanmoqda… (${i+1}/${BR.length})`;
+    let k=null;
+    try{k=await mq(BR[i],{clientId:"p-"+rid(),will:{topic:T_up(),payload:JSON.stringify({t:"gone",pid,sid}),qos:0}})}catch(e){continue}
+    found=await new Promise(res=>{
+      const t=setTimeout(()=>res(false),3500);
+      k.on("message",(tp,m)=>{if(tp===T_inf()){try{if(JSON.parse(m.toString()).alive){clearTimeout(t);res(true)}}catch(e){}}});
+      k.subscribe(T_inf());
+    });
+    if(found){cl=k}else{try{k.end(true)}catch(e){}}
+  }
+  if(!found){playerHome("Bunday kod topilmadi yoki o'yin tugagan");return}
+  cl.removeAllListeners("message");
+  cl.on("message",(t,m)=>{if(t===T_d(pid)){try{onState(JSON.parse(m.toString()))}catch(e){}}});
+  cl.subscribe(T_d(pid));
+  joinMsg={t:"join",pid,sid,name:n,animal:avatar};
+  pub(T_up(),joinMsg);
+  cl.on("connect",()=>pub(T_up(),joinMsg));
+  cl.on("close",()=>{if(S&&!left){S.lost=true;playerR()}});
+  hbt=setInterval(()=>pub(T_up(),{t:"hb",pid,sid}),4000);
+  status("Ulandi ✅");
+}
+function onState(o){
+  if(o.t==="kick"){stop();S=null;playerHome("Boshlovchi sizni o'yindan chiqardi");return}
+  if(o.t!=="s")return;
+  if(o.state==="q"&&(!S||S.state!=="q"||S.qi!==o.qi))endAt=Date.now()+o.left;
+  if(S&&S.state!==o.state&&navigator.vibrate&&o.state==="reveal")navigator.vibrate(120);
+  S=o;playerR();
+}
+function leave(){left=true;pub(T_up(),{t:"leave",pid,sid});setTimeout(()=>playerHome(),200)}
+function playerR(){
+  clearInterval(tick);
+  if(!S)return;
+  const y=S.you;
+  const head=`<div class="top"><span>${esc(avatar)} ${esc(pname)}</span><span>${y.score} ball${y.streak>1?" 🔥"+y.streak:""}</span></div>`;
+  const out=`<button class="ghost" id="lv">Chiqish</button>`;
+  if(S.lost){$.innerHTML=head+`<div class="big">Aloqa uzildi<small>Qayta ulanishi kutilmoqda…</small></div>`+out}
+  else if(S.state==="lobby")$.innerHTML=head+`<div class="big">Siz o'yindasiz! 🎉<small>Boshlovchi boshlashini kuting…</small></div>`+out;
+  else if(S.state==="q"){
+    if(y.aq===S.qi)$.innerHTML=head+`<div class="q">${esc(S.q.t)}</div><div class="big">Javob yuborildi ✅<small>Boshqalarni kuting…</small></div>`+out;
+    else{
+      const x=S.x||[];
+      $.innerHTML=head+`<div class="top"><span>Savol ${S.qi+1}/${S.n}</span>${S.f?'<button class="main blue" id="ff" style="width:auto;margin:0;padding:8px 12px">50:50</button>':""}<div class="timer" id="tm">${Math.ceil(Math.max(0,endAt-Date.now())/1000)}</div></div>
+      <div class="bar"><i id="br"></i></div><div class="q">${esc(S.q.t)}</div>
+      <div class="grid">${S.q.o.map((o,k)=>`<button class="ans c${k} ${x.includes(k)?"gone":""}" data-k="${k}"><span>${SH[k]}</span>${esc(o)}</button>`).join("")}</div>`+out;
+      $.querySelectorAll(".ans").forEach(b=>b.onclick=()=>{if(Date.now()>endAt)return;pub(T_up(),{t:"ans",pid,sid,qi:S.qi,k:+b.dataset.k});S.you.aq=S.qi;playerR()});
+      const ff=document.getElementById("ff");if(ff)ff.onclick=()=>{pub(T_up(),{t:"fifty",pid,sid,qi:S.qi});S.f=false;ff.remove()};
+      tick=setInterval(()=>{const l=endAt-Date.now(),el=document.getElementById("tm"),br=document.getElementById("br");if(el)el.textContent=Math.max(0,Math.ceil(l/1000));if(br)br.style.width=Math.max(0,l/(S.T*1000)*100)+"%";if(l<=0)clearInterval(tick)},200);
+    }
+  }else if(S.state==="reveal"){
+    const got=y.aq===S.qi,ok=got&&y.ans===S.c;
+    $.innerHTML=head+`<div class="big">${!got?"⏰ Javob bermadingiz":ok?"✅ To'g'ri! +"+y.gain:"❌ Noto'g'ri "+y.gain}<small>To'g'ri javob: ${esc(S.q.o[S.c])}</small></div>`+out;
+  }else $.innerHTML=head+`<div class="big">🏁 O'yin tugadi<small>Siz ${S.pos}-o'rindasiz</small></div><div class="card">${(S.top||[]).map((p,i)=>`<div class="row"><span>${i+1}. ${esc(p.a)} ${esc(p.n)}</span><b>${p.s}</b></div>`).join("")}</div>`+out;
+  const lv=document.getElementById("lv");if(lv)lv.onclick=leave;
+}
+home();
+</script>
+</body>
+</html>
